@@ -1,8 +1,9 @@
--- Detect snes9x.
-if client == nil then
-  snes9x = true
+-- Detect OS. This would count mac as linux too, but lua scripting for either of these cores isnt supported on mac right now so this shouldn't matter.'
+osstring = package.config:sub(1,1)
+if osstring == '/' then
+  linux = true
 else
-  snes9x = false
+  linux = false
 end
 --------------------------------------------------------------------------------
 -- CONFIG
@@ -73,7 +74,7 @@ palette_offsets = {0xE00238, 0xE0ABC4}
          --                    Hit     Hurt  Collision
 hitbox_offsets = {{0x8A0000, 0xC1F1, 0xC229, 0xC23D}, --S
                   {0xAF0000, 0xB000, 0xB046, 0xB05C}} --SuperS
-                  
+
 input_offsets = {0x808373, 0x808347}
 
 -- Game state tracking
@@ -104,6 +105,8 @@ playback_slot = {0,0}
 playback_index = {0,0}
 playback_loop = {false, false}
 recorded_inputs = {{},{},{},{}}
+replay_postitions = {0,0}
+replay_velocities = {0,0}
 input_idle_time = {0,0} -- Frames since last human input
 mash_time = {0,0} -- AI is mashing buttons
 player_swap = false
@@ -127,7 +130,7 @@ neutral_state = {{[0x42]=true,[0x48]=true,[0x54]=true,[0x58]=true},--Moon
                  {[0x41]=true,[0x49]=true,[0x55]=true,[0x59]=true},--Pluto
                  {[0x41]=true,[0x47]=true,[0x53]=true,[0x57]=true},--Chibi
                  {[0x41]=true,[0x43]=true,[0x49]=true,[0x4B]=true,[0x59]=true,[0x5B]=true,[0x61]=true,[0x63]=true}}--Saturn
-                  
+
 for chara_id = 1,10 do
   for i = 0,9 do
     neutral_state[chara_id][i] = true
@@ -140,7 +143,7 @@ end
 palette_data = {}
 selected_color = 1
 palette_temp = {nil,nil}
-                     
+
 -- Interface settings
 gui_selected = 1
 gui_info = 1
@@ -154,72 +157,48 @@ gui_dummy_recover = 1
 gui_dummy_recover_slot = 0
 gui_input = 0
 gui_swap = 0
+gui_new_replay = 1
+gui_dummy_player = 0
 
 --------------------------------------------------------------------------------
 -- Function wrappers to account for different functionality across emulators
 --------------------------------------------------------------------------------
 local addalpha
-if snes9x then
-  addalpha = function(color, alpha)
-    if color == nil then return nil end
-    if alpha == nil then return color*0x100 + 0xFF end
-    return color*0x100 + alpha
-  end
-else
-  addalpha = function(color, alpha)
-    if color == nil then return nil end
-    if alpha == nil then return color + 0xFF000000 end
-    return color + alpha*0x1000000
-  end
+addalpha = function(color, alpha)
+  if color == nil then return nil end
+  if alpha == nil then return color + 0xFF000000 end
+  return color + alpha*0x1000000
 end
 
 local drawbox
-if snes9x then
-  drawbox = function(x, y, x2, y2, background, backgroundalpha, line, linealpha)
-    background = addalpha(background, backgroundalpha)
-    if line == nil then
-      line = background
-    else
-      line = addalpha(line, linealpha)
-    end
-    gui.box(x, y, x2, y2, background, line)
-  end
-else
-  drawbox = function(x, y, x2, y2, background, backgroundalpha, line, linealpha)
-    background = addalpha(background, backgroundalpha)
-    line = addalpha(line, linealpha)
-    if line == nil then line = background end
-    gui.drawBox(x, y, x2, y2, line, background)
-  end
+drawbox = function(x, y, x2, y2, background, backgroundalpha, line, linealpha)
+  background = addalpha(background, backgroundalpha)
+  line = addalpha(line, linealpha)
+  if line == nil then line = background end
+  gui.drawBox(x, y, x2, y2, line, background)
 end
 
 local drawline
-if snes9x then
-  drawline = function(x, y, x2, y2, color, alpha)
-    color = addalpha(color, alpha)
-    gui.line(x, y, x2, y2, color)
-  end
-else
-  drawline = function(x, y, x2, y2, color, alpha)
-    color = addalpha(color, alpha)
-    gui.drawLine(x, y, x2, y2, color)
-  end
+drawline = function(x, y, x2, y2, color, alpha)
+  color = addalpha(color, alpha)
+  gui.drawLine(x, y, x2, y2, color)
 end
 
 local drawtext
-if snes9x then
+if linux then--Linux has a weird font issue with at least the bsnes core.
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
-    if color == nil then
-      color = 0xFFFFFFFF
-    else
-      color = addalpha(color, alpha)
-    end
-    if background ~= nil then
-      if backgroundalpha == nil then backgroundalpha = 128 end
+  if color == nil then
+    color = 0xFFFFFFFF
+  else
+    color = addalpha(color, alpha)
+  end
+  if background == nil then
+    background = 0
+  else
+    if backgroundalpha == nil then backgroundalpha = 128 end
       background = addalpha(background, backgroundalpha)
-      gui.box(x - 1, y - 1, x+string.len(message)*4 + 1, y+7, background, 0)
     end
-    gui.text(x + 1, y, message, color, 0)
+    gui.drawString(x, y-2, message, color, background, 7, "Source Code Pro")
   end
 else
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
@@ -239,61 +218,35 @@ else
 end
 
 local getregister_pc
-if snes9x then
-  getregister_pc = function()
-    return memory.getregister("pbpc")
-  end
-else
-  getregister_pc = function()
-    return emu.getregister("PC")
-  end
+getregister_pc = function()
+  return emu.getregister("PC")
 end
+
 
 local readbyte, readbytesigned, writebyte, writebytesigned
 local readword, readwordsigned, writeword, writewordsigned
-local readdword, readdwordsigned, writedward, writedwordsigned
-if snes9x then
-  readbyte = memory.readbyte
-  readbytesigned = memory.readbytesigned
-  writebyte = memory.writebyte
-  writebytesigned = memory.writebytesigned
-  readword = memory.readword
-  readwordsigned = memory.readwordsigned
-  writeword = memory.writeword
-  writewordsigned = memory.writewordsigned
-  readdword = memory.readdword
-  readdwordsigned = memory.readdwordsigned
-  writedword = memory.writedword
-  writedwordsigned = memory.writedwordsigned
-else
-  readbyte = memory.read_u8
-  readbytesigned = memory.read_s8
-  writebyte = memory.write_u8
-  writebytesigned = memory.write_s8
-  readword = memory.read_u16_le
-  readwordsigned = memory.read_s16_le
-  writeword = memory.write_u16_le
-  writewordsigned = memory.write_s16_le
-  readdword = memory.read_u32_le
-  readdwordsigned = memory.read_s32_le
-  writedword = memory.write_u32_le
-  writedwordsigned = memory.write_s32_le
-end
+local readdword, readdwordsigned, writedword, writedwordsigned
+readbyte = memory.read_u8
+readbytesigned = memory.read_s8
+writebyte = memory.write_u8
+writebytesigned = memory.write_s8
+readword = memory.read_u16_le
+readwordsigned = memory.read_s16_le
+writeword = memory.write_u16_le
+writewordsigned = memory.write_s16_le
+readdword = memory.read_u32_le
+readdwordsigned = memory.read_s32_le
+writedword = memory.write_u32_le
+writedwordsigned = memory.write_s32_le
+
 
 local readbyterange
-if snes9x then
-  readbyterange = function (addr, length)
-    local t = memory.readbyterange(addr + 1, length - 1)
-    t[0] = readbyte(addr)
-    return t
-  end
-else
-  readbyterange = function (addr, length)
-    local t = memory.readbyterange(addr, length)
-    t[0] = readbyte(addr)
-    return t
-  end
+readbyterange = function (addr, length)
+  local t = memory.readbyterange(addr, length)
+  t[0] = readbyte(addr)
+  return t
 end
+
 --------------------------------------------------------------------------------
 -- Data type conversion
 --------------------------------------------------------------------------------
@@ -448,13 +401,13 @@ local function create_box(player_no, offset, box_type)
   elseif gui_subframe >= player_no then
     player = players[player_no]
   end
-  
+
   if player == nil then return nil end
   -- Attacks are not processed on the first frame of an action
   if box_type == 2 then
     if player[0x02] == 0 then return nil end
   end
-  
+
   --local camera = mem_camera_pos()
   local flip_x = player[0x09]
   local pos_x = bytes_to_dword_signed(player[0x20], player[0x21], player[0x22], player[0x23])
@@ -466,10 +419,10 @@ local function create_box(player_no, offset, box_type)
     pos_x = math.max(math.min(pos_x, 360), 24)
     pos_y = math.min(pos_y, 192)
   end
-  
+
   pos_x = pos_x - camera.x
   pos_y = pos_y - camera.y
-  
+
   -- Default position is center dot
   local box_x = pos_x
   local box_y = pos_y
@@ -608,7 +561,7 @@ local function maininput()
       import_palettes()
     end
   --SuperS
-  elseif game_code == 74 then 
+  elseif game_code == 74 then
     if game_version ~= 2 then
       game_version = 2
       import_palettes()
@@ -618,7 +571,7 @@ local function maininput()
   end
   -- Check we're at the right hook for this game.
   if getregister_pc() ~= input_offsets[game_version] then return end
-  
+
   local game_mode = mem_game_mode() -- 0x04 = Training mode.
   local in_game = readbyte(0x7E0070) > 0
   local game_paused = readbyte(0x7E01FA) > 0x80
@@ -630,8 +583,8 @@ local function maininput()
       end
     end
   end
-  
-  
+
+
   if in_game then
     -- Change game mode variable to enable training mode damage
     if game_mode == 4 then
@@ -649,7 +602,7 @@ local function maininput()
     boxes = {}
     players = {}
   end
-  
+
   -- Input history
   if in_game and not game_paused then
     if gui_input > 0 then
@@ -710,7 +663,7 @@ local function maininput()
   else
     input_log = {{},{}}
   end
-   
+
   for player_no = 1,2 do
     -- Restore player colors to normal after being highlighted in palette edit mode
     if palette_temp[player_no] ~= nil then
@@ -740,7 +693,7 @@ local function maininput()
     if recording_slot[player_no] > 0 or playback_slot[player_no] > 0 then idle = 0 end
     input_idle_time[player_no] = idle
   end
-  
+
   -- Swap controller inputs if either player is holding the R button
   if gui_swap == 0 then
     for player_no = 1,2 do
@@ -753,7 +706,7 @@ local function maininput()
   else
     player_swap = false
   end
-    
+
   if player_swap then
     joypad_set(1, inputs[2])
     joypad_set(2, inputs[1])
@@ -761,7 +714,7 @@ local function maininput()
       drawtext(223, 212, "PAD SWAP", 0xFFFFFF, 0x000000, 0xFF, 0x00)
     end
   end
-  
+
   -- Replace input with recorded inputs when in playback mode
   for player_no = 1,2 do
     local slot = playback_slot[player_no]
@@ -771,6 +724,15 @@ local function maininput()
         -- Loop the recording
         if playback_loop[player_no] then
           index = 1
+          if gui_new_replay == 1 then
+            print("Reset positions here")
+            reset_player_state(1)
+            reset_player_state(2)
+            mem_player_pos(1, replay_postitions[1]["x"], replay_postitions[1]["y"])
+            mem_player_pos(2, replay_postitions[2]["x"], replay_postitions[2]["y"])
+            mem_player_vel(1, replay_velocities[1]["x"], replay_velocities[1]["y"])
+            mem_player_vel(2, replay_velocities[2]["x"], replay_velocities[2]["y"])
+          end
         else
           index = 0
           -- Force dummy to reactivate
@@ -798,16 +760,16 @@ local function maininput()
       end
     end
   end
-  
+
   -- Main input processing
   for player_no = 1,2 do
     local input = inputs[player_no]
     local held_input = held_inputs[player_no]
-    
+
     -- This variable indicates the player being controlled as opposed to controller number
     local player_control = player_no
     if player_swap then player_control = 3 - player_no end
-    
+
     local player = players[player_control]
     if player == nil or game_paused or not in_game then
       -- Stuff to do when not in active gameplay
@@ -824,7 +786,7 @@ local function maininput()
         -- Allow player 2 to exit the game
         joypad_set(1, {select=true})
       end
-      
+
       if playback_slot[player_control] > 0 and playback_index[player_control] == 0 then
         -- Playback slot selected. Prompt player to begin playback.
         drawtext(-43 + player_control*92, 48, "Select:Play", 0xFFFFFF, 0x000000, 0xFF, 0x80)
@@ -881,6 +843,12 @@ local function maininput()
         if recording_slot[player_control] > 0 then
           -- Slot selected. Wipe previously recorded data.
           recorded_inputs[recording_slot[player_control]] = {}
+          print("record positions here?")
+          replay_postitions[1] = mem_player_pos(1)
+          replay_postitions[2] = mem_player_pos(2)
+          replay_velocities[1] = mem_player_vel(1)
+          replay_velocities[2] = mem_player_vel(2)
+
         end
         if held_input["select"] < 60 then
           -- Disable all in-game input except for holding select to exit
@@ -904,7 +872,7 @@ local function maininput()
             table.insert(recorded_inputs[recording_slot[player_control]], {A=input["A"], B=input["B"], X=input["X"], Y=input["Y"], up=input["up"], down=input["down"], left=input["left"], right=input["right"]})
           end
         end
-      elseif input["L"] or selected_color > 1 then       
+      elseif input["L"] or selected_color > 1 then
         -- L button is used as a modifier to reset player position or enter color edit mode.
         if input["L"] and held_input["select"] >= 60 then
           -- Activate or deactive color edit mode
@@ -1059,7 +1027,7 @@ local function maininput()
           end
           -- If you press R while holding L, force reset to swap player positions.
           if held_input["R"] == 1 then doreset = true end
-          
+
           -- L+left = Teleport to left corner
           if held_input["left"] == 1 or (input["left"] and doreset) then
             p1x = 0x1800 + left_offset*0x100
@@ -1143,7 +1111,7 @@ local function maininput()
             elseif action <= 4 then -- Crouching
               -- 2+ABXY : Chibimoon misfire
               if chara_id == 9 then
-                mem_player_action(player_control, 0x63) 
+                mem_player_action(player_control, 0x63)
               else
                 mem_player_action(player_control, 0x2A)
               end
@@ -1159,7 +1127,7 @@ local function maininput()
       end
     end
   end
-  
+
   if in_game and game_paused then
     -- Restore HP upon pausing in training mode
     if game_mode >= 4 then
@@ -1181,6 +1149,7 @@ local function maininput()
       joypad_set(1, {start=true})
       joypad_set(2, {start=true})
     end
+
     -- Add settings menu to pause screen
     -- Item modification
     if gui_selected == 1 then
@@ -1261,6 +1230,8 @@ local function maininput()
         gui_swap = 1 - gui_swap
       end
     end
+
+
     -- Item selection
     if input["down"] then
       gui_selected = gui_selected + 1
@@ -1268,8 +1239,9 @@ local function maininput()
     end
     if input["up"] then
       gui_selected = gui_selected - 1
-      if gui_selected < 1 then gui_selected = 10 end
+      if gui_selected < 1 then gui_selected = 1 end
     end
+
     -- Display items
     drawmenu(-1, "TRAINING OPTIONS")
     drawmenu(0, "")
@@ -1293,8 +1265,10 @@ local function maininput()
       drawmenu(9, " -")
     end
     drawmenu(10, "PAD SWAP(R)", {"TOGGLE", "HOLD"}, gui_swap + 1)
+    --drawmenu(11, "NEW REPLAY", {"OFF", "ON"}, gui_new_replay + 1)
+    --drawmenu(12, "DUMMY PLAYER", {"BOTH", "1P", "2P"}, gui_dummy_player + 1)
   end
-  
+
   -- Draw color edit text on screen
   if selected_color > 1 then
     local guix = 77
@@ -1308,7 +1282,7 @@ local function maininput()
     local bgcolor = 0x000000
     if color.R + color.G*2 < 60 then bgcolor = 0xFFFFFF end
     drawtext(guix+19*4, 205, string.format("%02x%02x%02x", color.R, color.G, color.B), color.R*0x080000 + color.G*0x000800 + color.B*0x000008, bgcolor, 0xFF, 0xFF)
-    
+
     -- Highlight the selected color by flashing it black and white
     if inputs[1]["select"] or inputs[2]["select"] then
       if palette_temp[0] then
@@ -1326,9 +1300,15 @@ local function maininput()
       end
     end
   end
-  
+
   -- Dummy actions
+  --if player_swap then player_no = 1 else player_no = 2 end -- only apply dummy actions to the player that were not controlling.
   for player_no = 1,2 do
+
+    --print("player_no", player_no)
+    --print("player_swap", player_swap)
+
+
     local player = players[player_no]
     if player ~= nil then
       local chara_id = player[0x00]
@@ -1345,11 +1325,16 @@ local function maininput()
         end
         active_time[player_no] = n + 1
       end
-      
+
       -- Automatically activate when the controller has not been touched for a while
       local player_control = player_no
       if player_swap then player_control = 3 - player_no end
       if input_idle_time[player_control] >= idle_timeout then
+        --print("Doing CPU control on player", player_no)
+        --print("player_swap", player_swap)
+        --print("player_control", player_control)
+        --print("input_idle_time[player_control]", input_idle_time[player_control])
+
         local backdash = gui_dummy_recover >= 4 and backdash_disable[player_no] == 0
         local joydown = false
         local guard_dir = 0
@@ -1428,11 +1413,12 @@ local function maininput()
               joydown = true
             end
           end
+          --print("Mashing A on player", player_no)
           joypad_set(player_no, {down=joydown and not backdash, -- Disable ducking when backdashing
-                                 right=guard_dir > 0,
-                                 left=guard_dir < 0,
-                                 A=(gui_dummy_guard % 4 >= 2 and mash_time[player_no] < 14 and mash_time[player_no] % 2 == 1) -- Mash the A button to tech throws
-                                 })
+                                  right=guard_dir > 0,
+                                  left=guard_dir < 0,
+                                  A=(gui_dummy_guard % 4 >= 2 and mash_time[player_no] < 14 and mash_time[player_no] % 2 == 1) -- Mash the A button to tech throws
+                                  })
         end
       end
       if backdash_disable[player_no] == 2 then
@@ -1455,11 +1441,12 @@ end
 --------------------------------------------------------------------------------
 local function mainloop()
   --print("mainloop")
+  -- print("mainloop - ", print(tastudio.engaged()))
   -- Skip everything if not in game
   local in_game = readbyte(0x7E0070) > 0
   if not in_game then return end
-  if game_version == 0 then return end 
-  
+  if game_version == 0 then return end
+
   local game_mode = mem_game_mode()
   camera = mem_camera_pos()
   -- Scan player data. Players 3-4 are projectiles.
@@ -1529,7 +1516,7 @@ local function mainloop()
       -- local command6_timer = player[0x67]                      -- Jupiter grab down
       -- local command6_state = player[0x68]                      -- Jupiter grab up
       -- local action_strength = player[0x77] - 7=LP, 8=LK, 9=HP, 10=HK
-      
+
       -- Display technical move data
       -- X/Y coordinates
       if gui_info > 0 then
@@ -1556,10 +1543,10 @@ local function mainloop()
         end
         drawtext(gui_x, 218, string.format("%+03d    ,%+03d    ", math.floor(vel_x/0x100), math.floor(vel_y/0x100)), 0xFFFFFF, 0x000000, 0xFF, 0x000000)
       end
-      
+
       local player_control = player_no
       if player_swap then player_control = 3 - player_no end
-        
+
       -- Hitstun state
       local s = ""
       if hurt_state >= 0x80 then s = "INV." end
@@ -1573,7 +1560,7 @@ local function mainloop()
       if gui_info > 0 then
         drawtext(gui_x, 7, s, 0xFFFFFF, 0x000000, 0xFF, 0xFF)
       end
-            
+
       -- Stuff that doesn't apply to projectiles
       if player_no <= 2 then
         if hp < 96 then
@@ -1585,7 +1572,7 @@ local function mainloop()
             end
           end
         end
-        
+
         -- Training mode life bars
         if gui_damage > 0 then
           local color = hp_color
@@ -1625,7 +1612,7 @@ local function mainloop()
             drawtext(-72 + player_no*127, 22, string.format("%+3dF", advantage), color, 0x000000, 0xFF, 0x80)
           end
         end
-        
+
         -- Player side
         local other_player = players[3-player_no]
         -- Add velocity to compensate for input lag
@@ -1647,7 +1634,7 @@ local function mainloop()
       end
     end
   end
-  
+
   -- Process hitbox display
   for box_no = 1,7 do
     for player_no = 1,4 do
@@ -1658,16 +1645,16 @@ local function mainloop()
         if player_no >= 3 then
           gui_x = gui_x - 65*(player_no*2 - 7)
         end
-        
+
         -- Use previous frame data for projectiles to compensate for lag
         local player_box = player_no
         if player_no > 2 then player_box = player_box + 2 end
-        
+
         if boxes[player_box] ~= nil then
           box = boxes[player_box][box_no]
           if box ~= nil then
             box_type = box[6] % 0x10
-            
+
             -- Center point
             if box_type == 1 then
               if selected_color <= 1 then
@@ -1745,12 +1732,12 @@ local function mainloop()
       end
     end
   end
-  
+
   if gui_dummy > 0 then
     -- Freeze timer at 7 seconds to enable super moves
     mem_timer(7)
   end
-  
+
   -- Distance between players
   if gui_info > 0 then
     local p1 = players_lastframe[1]
@@ -1762,7 +1749,7 @@ local function mainloop()
       end
     end
   end
-  
+
   -- Store projectile hitboxes for an extra frame to compensate for lag.
   boxes[5] = boxes[3]
   boxes[6] = boxes[4]
@@ -1803,7 +1790,7 @@ end
 
 -- Triggers after projectiles have moved
 local function data()
-  --print("data3")
+  -- print("data3")
   if game_version == 0 then return end
   for player_no = 1,4 do
     players_lastframe[player_no] = players[player_no]
@@ -1823,20 +1810,14 @@ local function cleanup()
     mem_game_mode(4)
   end
 end
-         
-if snes9x then
-  -- Note: Maininput hook done dumb to allow switching game on the fly without reloading the script
-  memory.registerexec(input_offsets[1], maininput) --S
-  memory.registerexec(input_offsets[2], maininput) --SuperS
-  memory.registerexec(0xC10000, data)
-  emu.registerexit(cleanup)
-else
-  events = {}
-  table.insert(events, event.onmemoryexecute(maininput, input_offsets[1])) --S
-  table.insert(events, event.onmemoryexecute(maininput, input_offsets[2])) --SuperS
-  table.insert(events, event.onmemoryexecute(data, 0xC10000))
-  table.insert(events, event.onexit(cleanup))
-  while true do
-    emu.frameadvance()
-  end
+
+
+events = {}
+table.insert(events, event.onmemoryexecute(maininput, input_offsets[1])) --S
+table.insert(events, event.onmemoryexecute(maininput, input_offsets[2])) --SuperS
+table.insert(events, event.onmemoryexecute(data, 0xC10000))
+table.insert(events, event.onexit(cleanup))
+while true do
+  emu.frameadvance()
 end
+
