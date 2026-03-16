@@ -212,19 +212,8 @@ drawline = function(x, y, x2, y2, color, alpha)
 end
 
 local processcolors = function(color, background, alpha, backgroundalpha)
-  if color == nil then
-    color = 0xFFFFFFFF
-  else
-    color = addalpha(color, alpha)
-  end
-  if background == nil then
-    background = 0
-  else
-    if backgroundalpha == nil then
-      backgroundalpha = 128
-    end
-    background = addalpha(background, backgroundalpha)
-  end
+  color = addalpha(color or 0xFFFFFFFF, alpha)
+  background = addalpha(background or 0, backgroundalpha or 128)
   return color, background
 end
 
