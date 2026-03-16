@@ -1,10 +1,6 @@
 -- Detect OS. This would count mac as linux too, but lua scripting for either of these cores isnt supported on mac right now so this shouldn't matter.'
-osstring = package.config:sub(1, 1)
-if osstring == "/" then
-  linux = true
-else
-  linux = false
-end
+islinux = package.config:sub(1, 1) == "/"
+linux_overlay_font = "Source Code Pro"
 --------------------------------------------------------------------------------
 -- CONFIG
 --------------------------------------------------------------------------------
@@ -215,40 +211,33 @@ drawline = function(x, y, x2, y2, color, alpha)
   gui.drawLine(x, y, x2, y2, color)
 end
 
+local processcolors = function(color, background, alpha, backgroundalpha)
+  if color == nil then
+    color = 0xFFFFFFFF
+  else
+    color = addalpha(color, alpha)
+  end
+  if background == nil then
+    background = 0
+  else
+    if backgroundalpha == nil then
+      backgroundalpha = 128
+    end
+    background = addalpha(background, backgroundalpha)
+  end
+  return color, background
+end
+
 local drawtext
-if linux then --Linux has a weird font issue with at least the bsnes core.
+if islinux then --Linux has a weird font issue with at least the bsnes core.
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
-    if color == nil then
-      color = 0xFFFFFFFF
-    else
-      color = addalpha(color, alpha)
-    end
-    if background == nil then
-      background = 0
-    else
-      if backgroundalpha == nil then
-        backgroundalpha = 128
-      end
-      background = addalpha(background, backgroundalpha)
-    end
-    gui.drawString(x, y - 2, message, color, background, 7, "Source Code Pro")
+    local c, b = processcolors(color, background, alpha, backgroundalpha)
+    gui.drawString(x, y - 2, message, c, b, 7, linux_overlay_font)
   end
 else
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
-    if color == nil then
-      color = 0xFFFFFFFF
-    else
-      color = addalpha(color, alpha)
-    end
-    if background == nil then
-      background = 0
-    else
-      if backgroundalpha == nil then
-        backgroundalpha = 128
-      end
-      background = addalpha(background, backgroundalpha)
-    end
-    gui.pixelText(x, y, message, color, background)
+    local c, b = processcolors(color, background, alpha, backgroundalpha)
+    gui.pixelText(x, y, message, c, b)
   end
 end
 
