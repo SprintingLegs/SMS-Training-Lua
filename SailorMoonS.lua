@@ -4,6 +4,8 @@ linux_overlay_font = "Source Code Pro"
 --------------------------------------------------------------------------------
 -- CONFIG
 --------------------------------------------------------------------------------
+-- Tas mode, set to true for TAS_Friendly versions of this script.
+tas_mode = false
 -- 判定/Hitboxes        攻撃/Hit  頭/Head   身/Body   本体/Collision
 box_colors = { 0xFFFFFF, 0xFF0000, 0xC0FF00, 0x00FF00, 0x0000FF }
 box_alpha = 0x40
@@ -235,21 +237,37 @@ getregister_pc = function()
   return emu.getregister("PC")
 end
 
+local function stub(...)
+  -- this function does nothing
+end
+
 local readbyte, readbytesigned, writebyte, writebytesigned
 local readword, readwordsigned, writeword, writewordsigned
 local readdword, readdwordsigned, writedword, writedwordsigned
+-- Read functions
 readbyte = memory.read_u8
 readbytesigned = memory.read_s8
-writebyte = memory.write_u8
-writebytesigned = memory.write_s8
 readword = memory.read_u16_le
 readwordsigned = memory.read_s16_le
-writeword = memory.write_u16_le
-writewordsigned = memory.write_s16_le
 readdword = memory.read_u32_le
 readdwordsigned = memory.read_s32_le
-writedword = memory.write_u32_le
-writedwordsigned = memory.write_s32_le
+
+-- Write functions
+if tas_mode then
+  writebyte = stub
+  writebytesigned = stub
+  writeword = stub
+  writewordsigned = stub
+  writedword = stub
+  writedwordsigned = stub
+else
+  writebyte = memory.write_u8
+  writebytesigned = memory.write_s8
+  writeword = memory.write_u16_le
+  writewordsigned = memory.write_s16_le
+  writedword = memory.write_u32_le
+  writedwordsigned = memory.write_s32_le
+end
 
 local readbyterange
 readbyterange = function(addr, length)
