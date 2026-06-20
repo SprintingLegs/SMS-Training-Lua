@@ -62,6 +62,91 @@ custom_palettes = {
 -- -1 = Default 1P color
 -- -2 = Default 2P color
 
+-- The font for Linux lmao
+local pixel_font = {
+  [" "] = { 0, 0, 0, 0, 0, 0},
+  ["!"] = { 4, 4, 4, 0, 4, 0},
+  ["+"] = { 0, 4,14, 4, 0, 0},
+  ["-"] = { 0, 0,14, 0, 0, 0},
+  ["."] = { 0, 0, 0, 0, 4, 0},
+  [","] = { 0, 0, 0, 2, 2, 4},
+  [";"] = { 0, 4, 0, 4, 4, 8},
+  [":"] = { 0, 4, 0, 0, 4, 0},
+  ["?"] = {12, 2, 4, 0, 4, 0},
+  ["="] = { 0,14, 0,14, 0, 0},
+  ["*"] = { 4,14, 4,10, 0, 0},
+  ["/"] = { 2, 2, 4, 4, 8, 8},
+  ["("] = { 2, 4, 4, 4, 2, 0},
+  [")"] = { 4, 2, 2, 2, 4, 0},
+  ["\\"] = { 8, 8, 4, 4, 2, 2},
+  ["_"] = { 0, 0, 0, 0,15, 0},
+  ["~"] = { 0, 5,10, 0, 0, 0},
+  ["<"] = { 2, 4, 8, 4, 2, 0},
+  [">"] = { 8, 4, 2, 4, 8, 0},
+  ["0"] = { 4,10,10,10, 4, 0},
+  ["1"] = { 4,12, 4, 4, 4, 0},
+  ["2"] = {12, 2, 4, 8,14, 0},
+  ["3"] = {12, 2, 4, 2,12, 0},
+  ["4"] = { 4, 8,10,14, 2, 0},
+  ["5"] = {14, 8,12, 2,12, 0},
+  ["6"] = { 4, 8,12,10, 4, 0},
+  ["7"] = {14, 2, 4, 4, 4, 0},
+  ["8"] = { 4,10, 4,10, 4, 0},
+  ["9"] = { 4,10, 6, 2, 4, 0},
+  ["A"] = { 4,10,14,10,10, 0},
+  ["B"] = {12,10,12,10,12, 0},
+  ["C"] = { 6, 8, 8, 8, 6, 0},
+  ["D"] = {12,10,10,10,12, 0},
+  ["E"] = {14, 8,12, 8,14, 0},
+  ["F"] = {14, 8,12, 8, 8, 0},
+  ["G"] = { 6, 8,10,10, 6, 0},
+  ["H"] = {10,10,14,10,10, 0},
+  ["I"] = {14, 4, 4, 4,14, 0},
+  ["J"] = { 2, 2, 2,10, 4, 0},
+  ["K"] = {10,10,12,10,10, 0},
+  ["L"] = { 8, 8, 8, 8,14, 0},
+  ["M"] = {10,14,10,10,10, 0},
+  ["N"] = {12,10,10,10,10, 0},
+  ["O"] = {14,10,10,10,14, 0},
+  ["P"] = {12,10,12, 8, 8, 0},
+  ["Q"] = {14,10,10,10,14, 2},
+  ["R"] = {12,10,12,10,10, 0},
+  ["S"] = { 6, 8, 4, 2,12, 0},
+  ["T"] = {14, 4, 4, 4, 4, 0},
+  ["U"] = {10,10,10,10,14, 0},
+  ["V"] = {10,10,10, 4, 4, 0},
+  ["W"] = {10,10,10,14,10, 0},
+  ["X"] = {10,10, 4,10,10, 0},
+  ["Y"] = {10,10, 4, 4, 4, 0},
+  ["Z"] = {14, 2, 4, 8,14, 0},
+  ["a"] = { 0, 6,10,10, 6, 0},
+  ["b"] = { 8, 8,12,10,12, 0},
+  ["c"] = { 0, 6, 8, 8, 6, 0},
+  ["d"] = { 2, 2, 6,10, 6, 0},
+  ["e"] = { 0, 6,14, 8, 6, 0},
+  ["f"] = { 6, 8,12, 8, 8, 0},
+  ["g"] = { 0, 6,10, 6, 2,12},
+  ["h"] = { 8, 8,12,10,10, 0},
+  ["i"] = { 4, 0, 4, 4, 4, 0},
+  ["j"] = { 4, 0, 4, 4, 4, 8},
+  ["k"] = { 8, 8,10,12,10, 0},
+  ["l"] = { 4, 4, 4, 4, 2, 0},
+  ["m"] = { 0,10,14,10,10, 0},
+  ["n"] = { 0,12,10,10,10, 0},
+  ["o"] = { 0, 4,10,10, 4, 0},
+  ["p"] = { 0, 4,10,12, 8, 8},
+  ["q"] = { 0, 2, 5, 3, 1, 1},
+  ["r"] = { 0,10,12, 8, 8, 0},
+  ["s"] = { 0, 6, 8, 6,12, 0},
+  ["t"] = { 4,14, 4, 4, 2, 0},
+  ["u"] = { 0,10,10,10, 6, 0},
+  ["v"] = { 0,10,10,10, 4, 0},
+  ["w"] = { 0,10,10,14,10, 0},
+  ["x"] = { 0,10, 4,10,10, 0},
+  ["y"] = { 0,10,10, 4, 4, 8},
+  ["z"] = { 0,14, 4, 8,14, 0},
+}
+
 --------------------------------------------------------------------------------
 -- You probably don't need to touch anything below here
 --------------------------------------------------------------------------------
@@ -87,6 +172,18 @@ attack_frame = { 0, 0 }
 active_time = { -1, -1 } -- Frames since leaving neutral state
 neutral_time = { 0, 0 } -- Frames since entering neutral state
 last_action_id = { -1, -1 }
+
+-- GC timing state
+--   Blockstun = action 0x0E (standing) or 0x0F (crouching).
+--   Natural exit (no GC) = 0x0C/0x0D/0x00
+--   Anything else  = successful guard cancel
+--   FFGC = total blockstun frames <= hitstop_initial + 1.
+--   hitstop_initial = player[0x4D] on first frame of blockstun
+gc_blockstun_frames = { 0, 0 } -- frames in blockstun
+gc_hitstop_initial = { 0, 0 } -- hitstop value captured on first frame of blockstun
+gc_popup_timer = { 0, 0 } -- How long to show the result popup
+gc_popup_text = { "", "" }
+gc_popup_color = { 0xFFFFFF, 0xFFFFFF }
 
 -- Script state tracking
 combo_damage = { 0, 0 }
@@ -219,11 +316,40 @@ local processcolors = function(color, background, alpha, backgroundalpha)
   return color, background
 end
 
+local drawpixelchar
+drawpixelchar = function(x, y, char, color)
+  local glyph = pixel_font[char]
+  if glyph == nil then return end
+  for row = 1, 6 do
+    local bits = glyph[row]
+    for col = 0, 3 do
+      -- extract bit at position (3 - col)
+      if math.floor(bits / 2^(3 - col)) % 2 == 1 then
+        gui.drawPixel(x + col, y + (row - 1), color)
+      end
+    end
+  end
+end
+
+local drawpixeltext
+drawpixeltext = function(x, y, text, fgcolor, fg_alpha, bgcolor, bg_alpha)
+  local fg = addalpha(fgcolor or 0xFFFFFF, fg_alpha or 0xFF)
+  if bgcolor and (bg_alpha or 0) > 0 then
+    local bg = addalpha(bgcolor, bg_alpha)
+    gui.drawBox(x - 1, y - 1, x + (#text * 4), y + 6, bg, bg)
+  end
+  for i = 1, #text do
+    drawpixelchar(x + ((i - 1) * 4), y, text:sub(i, i), fg)
+  end
+end
+
 local drawtext
 if islinux then --Linux has a weird font issue with at least the bsnes core.
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
-    local c, b = processcolors(color, background, alpha, backgroundalpha)
-    gui.drawString(x, y - 2, message, c, b, 7, linux_overlay_font)
+    -- Keep this commented out til Bizhawk fixes fonts or pixeltext on linux
+    --local c, b = processcolors(color, background, alpha, backgroundalpha)
+    --gui.drawString(x, y - 2, message, c, b, 7, linux_overlay_font)
+    drawpixeltext(x, y, message, color, alpha, background, backgroundalpha)-- Funny workaround
   end
 else
   drawtext = function(x, y, message, color, background, alpha, backgroundalpha)
@@ -851,7 +977,6 @@ local function maininput()
         if playback_loop[player_no] then
           index = 1
           if gui_new_replay == 1 then
-            print("Reset positions here")
             reset_player_state(1)
             reset_player_state(2)
             mem_player_pos(
@@ -2089,7 +2214,80 @@ local function mainloop()
         end
       end
       if gui_info > 0 then
-        drawtext(gui_x, 7, s, 0xFFFFFF, 0x000000, 0xFF, 0xFF)
+        drawtext(gui_x, 7, s, 0xFFFFFF, 0x000000, 0xFF, 0x00)
+      end
+
+      ----------------------------------------------------------------------
+      -- GC TIMING DISPLAY
+      ----------------------------------------------------------------------
+      if player_no <= 2 then
+        local in_blockstun = (action_id == 0x0E or action_id == 0x0F)
+
+        if in_blockstun then
+          -- Count frames spent in blockstun
+          gc_blockstun_frames[player_no] = gc_blockstun_frames[player_no] + 1
+
+          -- On the FIRST frame of blockstun, snapshot the hitstop counter.
+          --   FFGC frame = hitstop_initial + 1  (first frame after freeze ends)
+          if gc_blockstun_frames[player_no] == 1 then
+            gc_hitstop_initial[player_no] = player[0x4D]
+          end
+
+          -- Live display: show counting frames in yellow while in blockstun
+          gc_popup_text[player_no] = string.format("Blockstun %df", gc_blockstun_frames[player_no])
+          gc_popup_color[player_no] = 0xFFFF80
+          gc_popup_timer[player_no] = 1
+
+        elseif gc_blockstun_frames[player_no] > 0 then
+          -- Just LEFT blockstun this frame. Determine what happened.
+          local frames = gc_blockstun_frames[player_no]
+
+          -- FFGC threshold: hitstop frames + 1 = earliest possible GC frame
+          local ffgc_frame = gc_hitstop_initial[player_no] + 1
+
+          -- Check the new action_id
+          --   0x0C = stand block stance
+          --   0x0D = crouch block stance
+          --   0x00 = neutral/idle
+          -- Any other action = GC succeeded (special, desperation, etc.)
+          local natural_exit = (action_id == 0x0C or action_id == 0x0D or action_id == 0x00)
+
+          if natural_exit then
+            -- Red: No guard cancel
+            gc_popup_text[player_no] = string.format("NO GC %df", frames)
+            gc_popup_color[player_no] = 0xFF4040
+          elseif frames <= ffgc_frame then
+            -- Green: FFGC
+            gc_popup_text[player_no] = string.format("FFGC! %df", frames)
+            gc_popup_color[player_no] = 0x40FF40
+          else
+            -- Gradient(Green-Yellow to Red): Late GC
+            gc_popup_text[player_no] = string.format("GC +%df", frames - ffgc_frame)
+            local late = frames - ffgc_frame
+            local t = math.min(late, 15) / 15
+            local r = math.floor(192 + t * (255 - 192))
+            local g = math.floor(255 + t * (48  - 255))
+            local b = 0
+            gc_popup_color[player_no] = r * 0x10000 + g * 0x100 + b
+            -- gc_popup_color[player_no] = 0xFFFF40
+          end
+
+          -- Show result for 90 frames (1.5 seconds at 60fps)
+          gc_popup_timer[player_no] = 90
+          gc_blockstun_frames[player_no] = 0
+        end
+
+        -- Draw the GC popup text
+        if gc_popup_timer[player_no] > 0 then
+          -- drawtext(gui_x, 13, gc_popup_text[player_no], gc_popup_color[player_no], 0x000000, 0xFF, 0x80)
+          local format = player_no == 1 and "%-14s" or "%14s" -- Pad left or right depending on char
+          gc_popup_text[player_no] = string.format(format, gc_popup_text[player_no])
+
+          local draw_x = player_no == 1 and 19 or 180 -- Ternary operator to set x position
+          drawtext(draw_x, 50, gc_popup_text[player_no], gc_popup_color[player_no], 0x000000, 0xFF, 0x80)
+          
+          gc_popup_timer[player_no] = gc_popup_timer[player_no] - 1
+        end
       end
 
       -- Stuff that doesn't apply to projectiles
