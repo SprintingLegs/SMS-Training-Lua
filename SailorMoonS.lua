@@ -20,7 +20,7 @@ advantage_color = 0x80FF80 --有利の色
 disadvantage_color = 0xFF8080 --不利の色
 
 -- コンボ練習設定 / Combo mode settings
-idle_timeout = 120 -- オートモード発動 / Frames to wait before guard AI takes over
+-- idle_timeout = 120 -- オートモード発動 / Frames to wait before guard AI takes over
 guard_timeout = 60 -- 攻撃後のオートガード / Frames to guard after recovering from stun
 
 -- ユーザー色 / User palettes
@@ -213,12 +213,14 @@ recording_slot = { 0, 0 }
 playback_slot = { 0, 0 }
 playback_index = { 0, 0 }
 playback_loop = { false, false }
-recorded_inputs = { {}, {}, {}, {} }
+recorded_inputs = { {}, {}, {}, {}, {} }
 replay_postitions = { 0, 0 }
 replay_velocities = { 0, 0 }
+replay_camera = { x = 0, y = 0 }
 input_idle_time = { 0, 0 } -- Frames since last human input
 mash_time = { 0, 0 } -- AI is mashing buttons
 player_swap = false
+bot = 2
 
 -- Reset position
 left_offset = 0x00
@@ -248,8 +250,8 @@ neutral_state = {
     [0x5B] = true,
     [0x61] = true,
     [0x63] = true,
-  },
-} --Saturn
+  }, --Saturn
+} 
 
 for chara_id = 1, 10 do
   for i = 0, 9 do
@@ -277,8 +279,361 @@ gui_dummy_recover = 1
 gui_dummy_recover_slot = 0
 gui_input = 0
 gui_swap = 0
+--New replay, always on for now
 gui_new_replay = 1
 gui_dummy_player = 0
+--Setmove params
+gui_setmove_char = 0
+gui_setmove_pending = 0  -- char switch deferred to first running frame (paused switch_char doesn't stick)
+gui_setmove_move = 1
+gui_setmove_followup = 0  -- 0=NONE,1=STAND,2=DUCK,3=BACK+S,4=BACK+D,5=BACK++
+gui_setmove_startup = 60  -- frames before move inputs start
+gui_setmove_recovery = 120  -- frames after move inputs end
+
+move_select_data = {
+  -- 1 = Moon
+  [1] = {
+    name = "Moon",
+    moves = {
+    --Throws
+      { name = "6HK", inputs = {
+        {right=true, A=true}
+      }},
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+      { name = "66", inputs = {
+        {right=true},{},{right=true}
+      }},
+    --Specials 
+      --flash kick
+      { name = "[2]8 LP", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={up=true} t[#t+1]={up=true,Y=true} return t end)() },
+      { name = "[2]8 HP", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={up=true} t[#t+1]={up=true,X=true} return t end)() },
+      --fireball
+      { name = "236 LP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{Y=true}
+      }},
+      { name = "236 HP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{X=true}
+      }},
+    --Hearts
+      --Backdash Heart
+      { name = "4214 LP", inputs = {
+        {left=true},{down=true},{down=true,left=true},{left=true},{Y=true}
+      }},
+      { name = "4214 HP", inputs = {
+        {left=true},{down=true},{down=true,left=true},{left=true},{X=true}
+      }},
+    --Desperation
+      { name = "2363214 HK", inputs = {
+        {down=true},{down=true,right=true},{right=true},{down=true,right=true},
+        {down=true},{down=true,left=true},{left=true},{A=true}
+      }},
+    }
+  },
+  -- 2 = Mercury
+  [2] = {
+    name = "Mercury",
+    moves = {
+    --Throws
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+      --Im not dealing with wall jump lol
+    --Specials 
+      --bubble
+      { name = "[4]6 LP", inputs = (function()
+        local t = {}
+        for i=1,30 do t[#t+1]={down=true,left=true} end
+        t[#t+1]={} t[#t+1]={right=true} t[#t+1]={right=true,Y=true} return t end)() },
+      { name = "[4]6 HP", inputs = (function()
+        local t = {}
+        for i=1,30 do t[#t+1]={down=true,left=true} end
+        t[#t+1]={} t[#t+1]={right=true} t[#t+1]={right=true,X=true} return t end)() },
+      --dp
+      { name = "623 LK", inputs = {
+        {right=true},{down=true},{down=true,right=true},{B=true}
+      }},
+      { name = "623 HK", inputs = {
+        {right=true},{down=true},{down=true,right=true},{A=true}
+      }},
+      --tornado
+      { name = "2369 LP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{up=true,right=true},{Y=true}
+      }},
+      { name = "2369 HP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{up=true,right=true},{X=true}
+      }},
+    --Desperation
+      { name = "632146 HK", inputs = {
+        {right=true},{down=true,right=true},{down=true},{down=true,left=true},
+        {left=true},{right=true},{A=true}
+      }},
+    }
+  },
+  -- 3 = Mars
+  [3] = {
+    name = "Mars",
+    moves = {
+    --Throws
+      { name = "6HK", inputs = {
+        {right=true, A=true}
+      }},
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+    --Specials 
+      --snake
+      { name = "41236 LK", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{B=true}
+      }},
+      { name = "41236 HK", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{A=true}
+      }},
+      --bird
+      { name = "41236 LP", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{Y=true}
+      }},
+      { name = "41236 HP", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{X=true}
+      }},
+      --fire heel
+      { name = "214 LK", inputs = {
+        {down=true},{down=true,left=true},{left=true},{B=true}
+      }},
+      { name = "214 HK", inputs = {
+        {down=true},{down=true,left=true},{left=true},{A=true}
+      }},
+    --Desperation
+      { name = "6321412 HK", inputs = {
+        {right=true},{down=true,right=true},{down=true},{down=true,left=true},
+        {left=true},{right=true},{left=true},{down=true,left=true},{A=true}
+      }},
+    }
+  },
+  -- 4 = Jupiter
+  [4] = {
+    name = "Jupiter",
+    moves = {
+    --Throws
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+    --Specials 
+      --spd
+      { name = "6248 LP", inputs = {
+        {right=true},{down=true,right=true},{left=true},{up=true},{Y=true}
+      }},
+      { name = "6248 HP", inputs = {
+        {right=true},{down=true,right=true},{left=true},{up=true},{X=true}
+      }},
+      --dragon
+      { name = "[4]6 LP", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={right=true} t[#t+1]={Y=true} return t end)() },
+      { name = "[4]6 HP", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={right=true} t[#t+1]={X=true} return t end)() },
+      --lariat
+      { name = "236 LK", inputs = {
+        {down=true},{down=true,right=true},{right=true},{B=true}
+      }},
+      { name = "236 HK", inputs = {
+        {down=true},{down=true,right=true},{right=true},{A=true}
+      }},
+    --coconuts
+      --bd coconut
+      { name = "46324 LP", inputs = {
+        {left=true},{right=true},{down=true,right=true},{down=true},{left=true},{Y=true}
+      }},
+      { name = "46324 HP", inputs = {
+        {left=true},{right=true},{down=true,right=true},{down=true},{left=true},{X=true}
+      }},
+      --spd into coconut?
+    --Desperation
+      { name = "2141236 HP", inputs = {
+        {down=true},{down=true,left=true},{left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{X=true}
+      }},
+    }
+  },
+  -- 5 = Venus
+  [5] = {
+    name = "Venus",
+    moves = {
+    --Throws
+      { name = "6HK", inputs = {
+        {right=true, A=true}
+      }},
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+    --Specials 
+      { name = "[2]8 LP", inputs = (function()
+          local t = {}
+          for i=1,30 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={up=true} t[#t+1]={Y=true} return t end)() },
+      { name = "[2]8 HP", inputs = (function()
+          local t = {}
+          for i=1,30 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={up=true} t[#t+1]={X=true} return t end)() },
+      { name = "623 LP", inputs = {
+        {right=true},{down=true},{down=true,right=true},{Y=true}
+      }},
+      { name = "623 HP", inputs = {
+        {right=true},{down=true},{down=true,right=true},{X=true}
+      }},
+      { name = "236 LP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{Y=true}
+      }},
+      { name = "236 HP", inputs = {
+        {down=true},{down=true,right=true},{right=true},{X=true}
+      }},
+    --Desperation
+      { name = "4123632 HP", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},
+        {right=true},{down=true,right=true},{down=true},{X=true}
+      }},
+    }
+  },
+  -- 6 = Uranus
+  [6] = {
+    name = "Uranus",
+    moves = {
+    --Throws
+      { name = "6HK", inputs = {
+        {right=true, A=true}
+      }},
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+      { name = "66", inputs = {
+        {right=true},{},{right=true}
+      }},
+      { name = "2HK", inputs = {
+        {down=true, A=true}
+      }},
+      --wakeup forward dash?
+    --Specials 
+      { name = "6248 LK", inputs = {
+        {right=true},{down=true,right=true},{left=true},{up=true},{B=true}
+      }},
+      { name = "6248 HK", inputs = {
+        {right=true},{down=true,right=true},{left=true},{up=true},{A=true}
+      }},
+      { name = "632 LP", inputs = {
+        {right=true},{down=true,right=true},{down=true},{Y=true}
+      }},
+      { name = "632 HP", inputs = {
+        {right=true},{down=true,right=true},{down=true},{X=true}
+      }},
+    --Desperation
+      { name = "632141236 HK", inputs = {
+        {right=true},{down=true,right=true},{down=true},{down=true,left=true},
+        {left=true},{right=true},{down=true,left=true},{down=true},
+        {down=true,right=true},{A=true}
+      }},
+    }
+  },
+  -- 7 = Neptune
+  [7] = {
+    name = "Neptune",
+    moves = {
+    --Throws
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+    --Specials 
+      { name = "214 LP", inputs = {
+        {down=true},{down=true,left=true},{left=true},{Y=true}
+      }},
+      { name = "214 HP", inputs = {
+        {down=true},{down=true,left=true},{left=true},{X=true}
+      }},
+      { name = "623 LP", inputs = {
+        {right=true},{down=true},{down=true,right=true},{Y=true}
+      }},
+      { name = "623 HP", inputs = {
+        {right=true},{down=true},{down=true,right=true},{X=true}
+      }},
+    --Desperation
+      { name = "6236236 HP", inputs = {
+        {right=true},{down=true,right=true},{right=true},{down=true,right=true},
+        {down=true},{down=true,left=true},{left=true},{right=true},{X=true}
+      }},
+    }
+  },
+  -- 8 = Pluto
+  [8] = {
+    name = "Pluto",
+    moves = {
+    --Throws
+      { name = "6HK", inputs = {
+        {right=true, A=true}
+      }},
+    --Command Moves
+    --Specials 
+      { name = "[4]6 LK", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={right=true} t[#t+1]={right=true,B=true} return t end)() },
+      { name = "[4]6 HK", inputs = (function()
+          local t = {}
+          for i=1,45 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={} t[#t+1]={right=true} t[#t+1]={right=true,A=true} return t end)() },
+      { name = "41236 LP", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{Y=true}
+      }},
+      { name = "41236 HP", inputs = {
+        {left=true},{down=true,left=true},{down=true},{down=true,right=true},{right=true},{X=true}
+      }},
+      --Desperation
+      { name = "632146 HP", inputs = {
+        {right=true},{down=true,right=true},{down=true},{down=true,left=true},
+        {left=true},{right=true},{X=true}
+      }},
+    }
+  },
+  -- 8 = Chibi
+  [8] = {
+    name = "Chibi",
+    moves = {
+    --Throws
+      { name = "6HP", inputs = {
+        {right=true, X=true}
+      }},
+    --Command Moves
+      { name = "2HK", inputs = {
+        {down=true, A=true}
+      }},
+      --zam scam?
+    --Specials 
+      { name = "[4]6 LP", inputs = (function()
+          local t = {}
+          for i=1,49 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={right=true} t[#t+1]={Y=true} return t end)() },
+      { name = "[4]6 HP", inputs = (function()
+          local t = {}
+          for i=1,49 do t[#t+1]={down=true,left=true} end
+          t[#t+1]={right=true} t[#t+1]={X=true} return t end)() },
+    --Desperation
+    }
+  },
+}
 
 --------------------------------------------------------------------------------
 -- Function wrappers to account for different functionality across emulators
@@ -525,6 +880,23 @@ local function mem_player_vel(player_no, x, y)
   end
 end
 
+-- Helper functions for replay loops
+local function save_snapshot()
+  replay_postitions[1] = mem_player_pos(1)
+  replay_postitions[2] = mem_player_pos(2)
+  replay_velocities[1] = mem_player_vel(1)
+  replay_velocities[2] = mem_player_vel(2)
+  replay_camera = mem_camera_pos()
+end
+
+local function restore_snapshot()
+  mem_player_pos(1, replay_postitions[1]["x"], replay_postitions[1]["y"])
+  mem_player_pos(2, replay_postitions[2]["x"], replay_postitions[2]["y"])
+  mem_player_vel(1, replay_velocities[1]["x"], replay_velocities[1]["y"])
+  mem_player_vel(2, replay_velocities[2]["x"], replay_velocities[2]["y"])
+  mem_camera_pos(replay_camera.x, replay_camera.y)
+end
+
 -- Player HP
 local function restore_player_hp(player_no, amount)
   if amount == nil then
@@ -569,7 +941,8 @@ end
 
 local function reset_player_state(player_no)
   mem_player_action(player_no, 0)
-  mem_player(player_no, 0x46, 0)
+  mem_player(player_no, 0x46, 0)-- sets action byte (offset+0x01) to neutral, clearing
+  mem_player(player_no, 0x57, 0)-- Clear the fire (0x17) / electric (0x18) status timer (stops pallete corrupting when the cpu bot loops while on fire)
   restore_player_hp(player_no)
 end
 ------------------------------------------------------------------------
@@ -770,6 +1143,58 @@ local drawmenu = function(id, name, values, index)
   end
 end
 --------------------------------------------------------------------------------
+-- ADVANCED REPLAY STUFF
+--------------------------------------------------------------------------------
+-- Convert move inputs to a sequence of frames
+local function build_move_sequence(move_inputs, startup_frames, recovery_frames)
+  local button_names = { "A", "B", "X", "Y", "up", "down", "left", "right" }
+  local function to_full_frame(sparse_frame)
+    local full_frame = {}
+    for _, button in ipairs(button_names) do
+      full_frame[button] = sparse_frame[button] == true
+    end
+    return full_frame
+  end
+  local sequence = {}
+  local empty_frame = to_full_frame({})
+  for i = 1, startup_frames do sequence[#sequence + 1] = empty_frame end
+  for _, input_frame in ipairs(move_inputs) do sequence[#sequence + 1] = to_full_frame(input_frame) end
+  for i = 1, recovery_frames do sequence[#sequence + 1] = empty_frame end
+  return sequence
+end
+
+-- Switch character, usable on both ports
+local function switch_char(player_no, chara_id)
+  local offset = 0x7E0F80 + player_no * 0x80
+  writebyte(offset, chara_id)
+  mem_player_action(player_no, 0x00)
+  writebyte(offset + 0x05, 0x0A)
+  writebyte(0x7E1CFD + player_no * 3, chara_id)
+  writebyte(0x7E1CFF + player_no * 3, 0)
+  load_palette(player_no, chara_id, 0)
+end
+
+-- Build and activate move select
+local function activate_move_select()
+  if gui_dummy ~= 5 then return end
+  local char_data = move_select_data[gui_setmove_char]
+  if char_data == nil then return end
+  local move = char_data.moves[gui_setmove_move]
+  if move == nil then return end
+  recorded_inputs[5] = build_move_sequence(move.inputs, gui_setmove_startup, gui_setmove_recovery)
+  -- If already looping slot 5, restore to the existing snapshot before re-snapshotting
+  -- so we don't capture a mid-replay airborne state
+  if playback_slot[bot] == 5 and type(replay_postitions[1]) == "table" then
+    reset_player_state(1)
+    reset_player_state(2)
+    restore_snapshot()
+  end
+  save_snapshot()
+  playback_slot[bot] = 5
+  playback_index[bot] = 1
+  playback_loop[bot] = true
+end
+--------------------------------------------------------------------------------
 -- User input and manipulation of game input
 -- Hooks the game code immediately after it reads the gamepads
 --------------------------------------------------------------------------------
@@ -800,6 +1225,7 @@ local function maininput()
   local game_mode = mem_game_mode() -- 0x04 = Training mode.
   local in_game = readbyte(0x7E0070) > 0
   local game_paused = readbyte(0x7E01FA) > 0x80
+
   -- Detect game exit via select button to prevent freeze in SuperS
   if in_game then
     if readbyte(0x7E00A4) % 0x40 >= 0x20 then
@@ -911,6 +1337,14 @@ local function maininput()
     input_log = { {}, {} }
   end
 
+  -- Apply a deferred SETMOVE char switch on a running frame (same as L+down).
+  -- Switching while paused caused some shit I have yet to understand (Might not even have been a problem, but who am I to correct sprints approach?)
+  if in_game and not game_paused and gui_setmove_pending ~= 0 then
+    switch_char(bot, gui_setmove_pending)
+    gui_setmove_pending = 0
+  end
+
+
   for player_no = 1, 2 do
     -- Restore player colors to normal after being highlighted in palette edit mode
     if palette_temp[player_no] ~= nil then
@@ -958,6 +1392,9 @@ local function maininput()
   else
     player_swap = false
   end
+  -- Hard code which player is the bot for AI actions instead of the weird old timeout system. 
+  -- Everything will be fine or everything will break
+  bot = player_swap and 1 or 2
 
   if player_swap then
     joypad_set(1, inputs[2])
@@ -979,31 +1416,14 @@ local function maininput()
           if gui_new_replay == 1 then
             reset_player_state(1)
             reset_player_state(2)
-            mem_player_pos(
-              1,
-              replay_postitions[1]["x"],
-              replay_postitions[1]["y"]
-            )
-            mem_player_pos(
-              2,
-              replay_postitions[2]["x"],
-              replay_postitions[2]["y"]
-            )
-            mem_player_vel(
-              1,
-              replay_velocities[1]["x"],
-              replay_velocities[1]["y"]
-            )
-            mem_player_vel(
-              2,
-              replay_velocities[2]["x"],
-              replay_velocities[2]["y"]
-            )
+            -- switch_char on loop if were in setmove to prevent pallete corruption. Game doesnt like us clearing fire/electric states so willy nilly and this sets things back to normal
+            if gui_dummy == 5 and gui_setmove_char ~= 0 then
+              switch_char(bot, gui_setmove_char)
+            end
+            restore_snapshot()
           end
         else
           index = 0
-          -- Force dummy to reactivate
-          input_idle_time[player_no] = idle_timeout
         end
       end
       if index == 0 or recorded_inputs[slot][index] == nil then
@@ -1182,11 +1602,8 @@ local function maininput()
         if recording_slot[player_control] > 0 then
           -- Slot selected. Wipe previously recorded data.
           recorded_inputs[recording_slot[player_control]] = {}
-          print("record positions here?")
-          replay_postitions[1] = mem_player_pos(1)
-          replay_postitions[2] = mem_player_pos(2)
-          replay_velocities[1] = mem_player_vel(1)
-          replay_velocities[2] = mem_player_vel(2)
+          -- print("record positions here?")
+          save_snapshot()
         end
         if held_input["select"] < 60 then
           -- Disable all in-game input except for holding select to exit
@@ -1461,13 +1878,7 @@ local function maininput()
             if chara_id > 8 + game_version then
               chara_id = 1
             end
-            local offset = 0x7E0F80 + player_control * 0x80
-            writebyte(offset, chara_id)
-            mem_player_action(player_control, 0x00)
-            writebyte(offset + 0x05, 0x0A) -- Load zap sprite to prevent graphic errors
-            writebyte(0x7E1CFD + player_control * 3, chara_id)
-            writebyte(0x7E1CFF + player_control * 3, 0)
-            load_palette(player_control, chara_id, 0)
+            switch_char(player_control, chara_id)
           -- L+up = Change palette.
           elseif held_input["up"] == 1 then
             local palette_chara = readbyte(0x7E1CFD + player_control * 3)
@@ -1512,6 +1923,10 @@ local function maininput()
             -- Cancel player actions and restore health
             reset_player_state(1)
             reset_player_state(2)
+            -- Update SETMOVE snapshot to new positions after changing with L
+            if gui_dummy == 5 then
+              save_snapshot()
+            end
           end
         end
         -- Disable character controls while L is held
@@ -1646,58 +2061,147 @@ local function maininput()
         end
       end
     elseif gui_selected == 6 then
+      local old_dummy = gui_dummy
       if input["right"] then
         gui_dummy = gui_dummy + 1
-        if gui_dummy > 4 then
+        if gui_dummy > 5 then
           gui_dummy = 0
         end
       end
       if input["left"] then
         gui_dummy = gui_dummy - 1
         if gui_dummy < 0 then
-          gui_dummy = 4
+          gui_dummy = 5
         end
+      end
+      -- Stop SETMOVE playback when leaving SETMOVE mode
+      if old_dummy == 5 and gui_dummy ~= 5 then
+        playback_slot[bot] = 0
+        playback_index[bot] = 0
+        playback_loop[bot] = false
       end
     elseif gui_selected == 7 then
-      if input["right"] then
-        gui_dummy_guard = gui_dummy_guard + 1
-        if gui_dummy_guard > 3 then
-          gui_dummy_guard = 0
+      if gui_dummy == 5 then
+        -- SETMOVE: CHAR select
+        local char_list = {}
+        for id, _ in pairs(move_select_data) do char_list[#char_list + 1] = id end
+        table.sort(char_list)
+        local idx = 0
+        for i, id in ipairs(char_list) do
+          if id == gui_setmove_char then idx = i end
         end
-      end
-      if input["left"] then
-        gui_dummy_guard = gui_dummy_guard - 1
-        if gui_dummy_guard < 0 then
-          gui_dummy_guard = 3
+        if input["right"] then
+          idx = idx % #char_list + 1
+          gui_setmove_char = char_list[idx]
+          gui_setmove_move = 1
+          gui_setmove_pending = gui_setmove_char
+          activate_move_select()
+        end
+        if input["left"] then
+          idx = (idx - 2) % #char_list + 1
+          gui_setmove_char = char_list[idx]
+          gui_setmove_move = 1
+          gui_setmove_pending = gui_setmove_char
+          activate_move_select()
+        end
+      else
+        if input["right"] then
+          gui_dummy_guard = gui_dummy_guard + 1
+          if gui_dummy_guard > 3 then
+            gui_dummy_guard = 0
+          end
+        end
+        if input["left"] then
+          gui_dummy_guard = gui_dummy_guard - 1
+          if gui_dummy_guard < 0 then
+            gui_dummy_guard = 3
+          end
         end
       end
     elseif gui_selected == 8 then
-      if input["right"] then
-        gui_dummy_recover = gui_dummy_recover + 1
-        if gui_dummy_recover > 6 then
-          gui_dummy_recover = 0
+      if gui_dummy == 5 then
+        -- SETMOVE: FOLLOWUP select
+        if input["right"] then
+          gui_setmove_followup = gui_setmove_followup + 1
+          if gui_setmove_followup > 5 then gui_setmove_followup = 0 end
+          activate_move_select()
         end
-      end
-      if input["left"] then
-        gui_dummy_recover = gui_dummy_recover - 1
-        if gui_dummy_recover < 0 then
-          gui_dummy_recover = 6
+        if input["left"] then
+          gui_setmove_followup = gui_setmove_followup - 1
+          if gui_setmove_followup < 0 then gui_setmove_followup = 5 end
+          activate_move_select()
+        end
+      else
+        if input["right"] then
+          gui_dummy_recover = gui_dummy_recover + 1
+          if gui_dummy_recover > 6 then
+            gui_dummy_recover = 0
+          end
+        end
+        if input["left"] then
+          gui_dummy_recover = gui_dummy_recover - 1
+          if gui_dummy_recover < 0 then
+            gui_dummy_recover = 6
+          end
         end
       end
     elseif gui_selected == 9 then
-      if input["right"] then
-        gui_dummy_recover_slot = gui_dummy_recover_slot + 1
-        if gui_dummy_recover_slot > 4 then
-          gui_dummy_recover_slot = 0
+      if gui_dummy == 5 then
+        -- SETMOVE: MOVE select
+        if gui_setmove_char ~= 0 then
+          local moves = move_select_data[gui_setmove_char].moves
+          if input["right"] then
+            gui_setmove_move = gui_setmove_move + 1
+            if gui_setmove_move > #moves then gui_setmove_move = 1 end
+            activate_move_select()
+          end
+          if input["left"] then
+            gui_setmove_move = gui_setmove_move - 1
+            if gui_setmove_move < 1 then gui_setmove_move = #moves end
+            activate_move_select()
+          end
         end
-      end
-      if input["left"] then
-        gui_dummy_recover_slot = gui_dummy_recover_slot - 1
-        if gui_dummy_recover_slot < 0 then
-          gui_dummy_recover_slot = 4
+      else
+        if input["right"] then
+          gui_dummy_recover_slot = gui_dummy_recover_slot + 1
+          if gui_dummy_recover_slot > 4 then
+            gui_dummy_recover_slot = 0
+          end
+        end
+        if input["left"] then
+          gui_dummy_recover_slot = gui_dummy_recover_slot - 1
+          if gui_dummy_recover_slot < 0 then
+            gui_dummy_recover_slot = 4
+          end
         end
       end
     elseif gui_selected == 10 then
+      if gui_dummy == 5 then
+        -- SETMOVE: PRE (frames before action)
+        if input["right"] then
+          gui_setmove_startup = gui_setmove_startup + 10
+          if gui_setmove_startup > 300 then gui_setmove_startup = 0 end
+        end
+        if input["left"] then
+          gui_setmove_startup = gui_setmove_startup - 10
+          if gui_setmove_startup < 0 then gui_setmove_startup = 300 end
+        end
+      end
+    elseif gui_selected == 11 then
+      if gui_dummy == 5 then
+        -- SETMOVE: POST (frames til loop)
+        if input["right"] then
+          gui_setmove_recovery = gui_setmove_recovery + 10
+          if gui_setmove_recovery > 300 then gui_setmove_recovery = 0 end
+        end
+        if input["left"] then
+          gui_setmove_recovery = gui_setmove_recovery - 10
+          if gui_setmove_recovery < 0 then gui_setmove_recovery = 300 end
+        end
+      end
+    elseif gui_selected == 12 then
+      -- Empty row separator
+    elseif gui_selected == 13 then
       if input["right"] or input["left"] then
         gui_swap = 1 - gui_swap
       end
@@ -1706,7 +2210,7 @@ local function maininput()
     -- Item selection
     if input["down"] then
       gui_selected = gui_selected + 1
-      if gui_selected > 10 then
+      if gui_selected > 13 then
         gui_selected = 1
       end
     end
@@ -1737,10 +2241,23 @@ local function maininput()
     drawmenu(
       6,
       "DUMMY",
-      { "OFF", "AUTO", "STAND", "DUCK", "JUMP" },
+      { "OFF", "AUTO", "STAND", "DUCK", "JUMP", "SETMOVE" },
       gui_dummy + 1
     )
-    if gui_dummy > 0 then
+    if gui_dummy == 5 then
+      local char_name = "NONE"
+      if gui_setmove_char ~= 0 and move_select_data[gui_setmove_char] then
+        char_name = move_select_data[gui_setmove_char].name
+      end
+      drawmenu(7, " CHAR", char_name)
+      drawmenu(8, " FOLLOWUP", { "NONE", "STAND", "DUCK", "BACK+S", "BACK+D", "BACK++" }, gui_setmove_followup + 1)
+      local move_name = "-"
+      if gui_setmove_char ~= 0 and move_select_data[gui_setmove_char] then
+        local m = move_select_data[gui_setmove_char].moves[gui_setmove_move]
+        if m then move_name = m.name end
+      end
+      drawmenu(9, "  MOVE", move_name)
+    elseif gui_dummy > 0 then
       drawmenu(
         7,
         " GUARD",
@@ -1764,7 +2281,15 @@ local function maininput()
       drawmenu(8, " -")
       drawmenu(9, " -")
     end
-    drawmenu(10, "PAD SWAP(R)", { "TOGGLE", "HOLD" }, gui_swap + 1)
+    if gui_dummy == 5 then
+      drawmenu(10, " PRE", tostring(gui_setmove_startup))
+      drawmenu(11, " POST", tostring(gui_setmove_recovery))
+    else
+      drawmenu(10, " -")
+      drawmenu(11, " -")
+    end
+    drawmenu(12, " -")
+    drawmenu(13, "PAD SWAP", { "OFF", "ON" }, gui_swap + 1)
     --drawmenu(11, "NEW REPLAY", {"OFF", "ON"}, gui_new_replay + 1)
     --drawmenu(12, "DUMMY PLAYER", {"BOTH", "1P", "2P"}, gui_dummy_player + 1)
   end
@@ -1858,7 +2383,48 @@ local function maininput()
       if player_swap then
         player_control = 3 - player_no
       end
-      if input_idle_time[player_control] >= idle_timeout then
+      if gui_dummy == 5 and player_no == bot then
+        -- SETMOVE bot: unconditional followup AI during idle tail of sequence
+        local char_data = move_select_data[gui_setmove_char]
+        local move_len = (char_data and char_data.moves[gui_setmove_move])
+          and #char_data.moves[gui_setmove_move].inputs or 0
+        local seq_len = 60 + move_len + 120
+        local in_tail = playback_slot[player_no] == 5
+          and playback_index[player_no] > 60 + move_len
+          and playback_index[player_no] <= seq_len
+        if in_tail then
+          local f = gui_setmove_followup
+          if f == 5 then
+            -- BACK++: buffered backdash, force command state + hold back
+            writebyte(0x7E0FDC + player_no * 0x80, 3)
+            if on_right[player_no] then
+              joypad_set(player_no, { right = true })
+            else
+              joypad_set(player_no, { left = true })
+            end
+          elseif f == 4 then
+            -- BACK+D: hold down+back (crouch block)
+            if on_right[player_no] then
+              joypad_set(player_no, { down = true, right = true })
+            else
+              joypad_set(player_no, { down = true, left = true })
+            end
+          elseif f == 3 then
+            -- BACK+S: hold back (stand block)
+            if on_right[player_no] then
+              joypad_set(player_no, { right = true })
+            else
+              joypad_set(player_no, { left = true })
+            end
+          elseif f == 2 then
+            -- DUCK: hold down
+            joypad_set(player_no, { down = true })
+          end
+          -- f==0 NONE, f==1 STAND: do nothing
+        end
+      elseif gui_dummy == 5 and player_no ~= bot then
+        -- SETMOVE: skip all dummy AI for the human player
+      elseif player_no == bot then
         --print("Doing CPU control on player", player_no)
         --print("player_swap", player_swap)
         --print("player_control", player_control)
@@ -2208,7 +2774,7 @@ local function mainloop()
         if
           gui_dummy > 0
           and action_id ~= 0x26
-          and input_idle_time[player_control] >= idle_timeout
+          and player_no == bot
         then
           autoguard_time[player_no] = guard_timeout
         end
@@ -2223,6 +2789,7 @@ local function mainloop()
       if player_no <= 2 then
         local in_blockstun = (action_id == 0x0E or action_id == 0x0F)
 
+        -- Count up while in blockstun
         if in_blockstun then
           -- Count frames spent in blockstun
           gc_blockstun_frames[player_no] = gc_blockstun_frames[player_no] + 1
@@ -2237,12 +2804,10 @@ local function mainloop()
           gc_popup_text[player_no] = string.format("Blockstun %df", gc_blockstun_frames[player_no])
           gc_popup_color[player_no] = 0xFFFF80
           gc_popup_timer[player_no] = 1
-
+        -- Left blockstun, get result
         elseif gc_blockstun_frames[player_no] > 0 then
-          -- Just LEFT blockstun this frame. Determine what happened.
           local frames = gc_blockstun_frames[player_no]
-
-          -- FFGC threshold: hitstop frames + 1 = earliest possible GC frame
+          -- FFGC threshold: hitstop + 1 = earliest GC frame
           local ffgc_frame = gc_hitstop_initial[player_no] + 1
 
           -- Check the new action_id
@@ -2271,16 +2836,15 @@ local function mainloop()
             gc_popup_color[player_no] = r * 0x10000 + g * 0x100 + b
             -- gc_popup_color[player_no] = 0xFFFF40
           end
-
-          -- Show result for 90 frames (1.5 seconds at 60fps)
+          -- Show result for 90 frames
           gc_popup_timer[player_no] = 90
-          gc_blockstun_frames[player_no] = 0
+          gc_blockstun_frames[player_no] = 0 -- reset blockstun counter
         end
 
         -- Draw the GC popup text
         if gc_popup_timer[player_no] > 0 then
           -- drawtext(gui_x, 13, gc_popup_text[player_no], gc_popup_color[player_no], 0x000000, 0xFF, 0x80)
-          local format = player_no == 1 and "%-14s" or "%14s" -- Pad left or right depending on char
+          local format = player_no == 1 and "%-14s" or "%14s" -- Pad left or right depending on player side
           gc_popup_text[player_no] = string.format(format, gc_popup_text[player_no])
 
           local draw_x = player_no == 1 and 19 or 180 -- Ternary operator to set x position
@@ -2297,7 +2861,7 @@ local function mainloop()
           -- Restore HP in training mode if dummy is off.
           if game_mode >= 4 and hurt_state % 0x40 < 0x20 then
             if
-              gui_dummy == 0 or input_idle_time[player_control] < idle_timeout
+              gui_dummy == 0 or player_no ~= bot
             then
               restore_player_hp(player_no)
             end
